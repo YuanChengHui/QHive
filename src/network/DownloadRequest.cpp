@@ -27,9 +27,9 @@ DownloadRequest::~DownloadRequest()
 
 void DownloadRequest::start(QNetworkAccessManager* nam)
 {
-	// 如果在提交之前就被取消，直接结束
+	// 如果在提交之前就被取消/暂停，直接结束
 	if (m_aborted) {
-		emit finished(m_chunkId, false, tr("已取消"));
+		emit finished(m_chunkId, false, tr("已取消/已暂停"));
 		if (!m_released) { m_released = true; emit released(); }
 		return;
 	}
@@ -62,10 +62,10 @@ void DownloadRequest::start(QNetworkAccessManager* nam)
 
 	connect(m_reply, &QNetworkReply::readyRead, this, &DownloadRequest::onReadyRead);
 	connect(m_reply, &QNetworkReply::finished, this, &DownloadRequest::onFinished);
-	connect(m_reply, &QNetworkReply::errorOccurred, this, &DownloadRequest::onErrorOccurred);
+	//connect(m_reply, &QNetworkReply::errorOccurred, this, &DownloadRequest::onErrorOccurred);
 }
 
-void DownloadRequest::abort()
+void DownloadRequest::doAbort()
 {
 	m_aborted = true;
 	if (m_reply) {
@@ -75,14 +75,13 @@ void DownloadRequest::abort()
 
 void DownloadRequest::onReadyRead()
 {
-	if (!m_reply || m_aborted) return;
-
+	if (!m_reply) return;
+	//if (!m_reply || m_aborted) return;
 	QByteArray data = m_reply->readAll();
 	if (data.isEmpty()) return;
 
-	m_receivedBytes += data.size();
-	emit dataReceived(m_chunkId, data);
-	emit progress(m_chunkId, m_receivedBytes);
+	m_receivedBytes += data.size();	// 更新已接收字节数
+	emit dataProgressUpdate(m_chunkId, data, m_receivedBytes);
 }
 
 void DownloadRequest::onFinished()
@@ -92,25 +91,27 @@ void DownloadRequest::onFinished()
 		if (!m_released) { m_released = true; emit released(); }
 		return;
 	}
-
+	// 检查是否被取消/暂停
 	if (m_aborted) {
-		emit finished(m_chunkId, false, tr("已取消"));
+		emit finished(m_chunkId, false, tr("已取消/已暂停"));
 		m_reply->deleteLater();
 		m_reply = nullptr;
 		if (!m_released) { m_released = true; emit released(); }
 		return;
 	}
-
+	// 检查网络请求是否成功
 	if (m_reply->error() != QNetworkReply::NoError) {
+		// 下载失败
 		emit finished(m_chunkId, false, m_reply->errorString());
 	}
-	else {
+	else {	// 下载成功
 		if (m_reply->bytesAvailable() > 0) {
 			QByteArray data = m_reply->readAll();
 			if (!data.isEmpty()) {
 				m_receivedBytes += data.size();
-				emit dataReceived(m_chunkId, data);
-				emit progress(m_chunkId, m_receivedBytes);
+				emit dataProgressUpdate(m_chunkId, data, m_receivedBytes);
+				//emit dataReceived(m_chunkId, data);
+				//emit progress(m_chunkId, m_receivedBytes);
 			}
 		}
 		emit finished(m_chunkId, true, QString());
@@ -121,8 +122,8 @@ void DownloadRequest::onFinished()
 	if (!m_released) { m_released = true; emit released(); }
 }
 
-void DownloadRequest::onErrorOccurred(QNetworkReply::NetworkError code)
+/*void DownloadRequest::onErrorOccurred(QNetworkReply::NetworkError code)
 {
 	Q_UNUSED(code);
 	// 错误在 onFinished 中统一处理
-}
+}*/

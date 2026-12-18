@@ -211,7 +211,7 @@ void DownloadTaskItemWidget::setPauseState()
 	showOpenFolderButton(true);
 }
 
-void DownloadTaskItemWidget::setResumeState()
+void DownloadTaskItemWidget::setDownloadingState()
 {
 	if (!m_supportsRange) {
 		setFailedState();
@@ -309,25 +309,25 @@ void DownloadTaskItemWidget::setProgressState(qint64 received)
 void DownloadTaskItemWidget::on_pauseButton_clicked()
 {
 	ui.pauseButton->setEnabled(false); // 防止重复点击
-	emit requestPause(m_taskId);
+	emit clickRequest(m_taskId, "pause");
 }
 
 void DownloadTaskItemWidget::on_resumeButton_clicked()
 {
 	ui.resumeButton->setEnabled(false); // 防止重复点击
-	emit requestResume(m_taskId);
+	emit clickRequest(m_taskId, "resume");
 }
 
 void DownloadTaskItemWidget::on_cancelButton_clicked()
 {
 	ui.cancelButton->setEnabled(false); // 防止重复点击
-	emit requestCancel(m_taskId);
+	emit clickRequest(m_taskId, "cancel");
 }
 
 void DownloadTaskItemWidget::on_retryButton_clicked()
 {
 	ui.retryButton->setEnabled(false); // 防止重复点击
-	emit requestRetry(m_taskId);
+	emit clickRequest(m_taskId, "retry");
 }
 
 void DownloadTaskItemWidget::resetForRetry()

@@ -15,7 +15,8 @@ public:
 	~HeadRequest() override;
 
 	void start(QNetworkAccessManager* nam) override;
-	void abort() override;
+	//void abort() override;
+	void doAbort();
 
 signals:
 	// 成功拿到响应头后发出（原始信息，由主线程解析）
@@ -24,7 +25,7 @@ signals:
 		const QByteArray& contentType,
 		bool supportsRange);
 
-	// 失败/取消
+	// HEAD 请求失败/ 被取消（命令取消，预留）
 	void failed(const QString& error);
 
 private slots:

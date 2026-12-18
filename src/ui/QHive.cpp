@@ -31,7 +31,7 @@ QHive::QHive(QWidget* parent)
 	httpClient = HttpClient::instance();
 
 	initConnections();
-	loadUnfinishedTasks();
+	httpClient->loadUnfinishedTasks();	// 加载未完成的下载任务
 }
 
 QHive::~QHive() = default;
@@ -60,16 +60,16 @@ void QHive::initConnections()
 
 	connect(httpClient, &HttpClient::headRequestError, this,
 		[this](const QUrl& url, const QString& errorString) {
+			qWarning() << "[QHive] HEAD 请求失败，任务URL："
+				<< url.toString() << "\n错误：" << errorString;
 			QMessageBox::critical(this, tr("请求错误"),
 				tr("URL: %1\n错误信息:\n%2").arg(url.toString()).arg(errorString));
 		});
 	connect(httpClient, &HttpClient::headRequestSuccess, this, &QHive::createDownloadTask);
-	connect(httpClient, &HttpClient::downloadPaused, this, &QHive::handleTaskPause);
-	connect(httpClient, &HttpClient::downloadResumed, this, &QHive::handleTaskResume);
-	connect(httpClient, &HttpClient::downloadFailed, this, &QHive::handleFailure);
-	connect(httpClient, &HttpClient::downloadSucceeded, this, &QHive::handleSuccess);
-	connect(httpClient, &HttpClient::updateDownloadProgress,
-		[this](const QString& taskId, qint64 received) {
+
+	connect(httpClient, &HttpClient::updateButtonState, this, &QHive::setButtonState);
+	connect(httpClient, &HttpClient::updateDownloadProgress, this, [this](const QString& taskId, qint64 received)
+		{
 			auto* taskWidget = m_activeDownloads.value(taskId);
 			if (taskWidget) {
 				taskWidget->updateProgress(received);
@@ -78,35 +78,34 @@ void QHive::initConnections()
 				qWarning() << "[QHive] 收到下载进度更新，但不存在对应的任务项，ID：" << taskId;
 			}
 		});
+
+	connect(httpClient, &HttpClient::downloadFailed, this, &QHive::handleFailure);
+	connect(httpClient, &HttpClient::downloadSucceeded, this, &QHive::handleSuccess);
+
 }
 
-void QHive::loadUnfinishedTasks()
-{
-	TaskRepository repo;
-	auto tasks = repo.loadAllTasks();
-	for (const auto& task : tasks) {
-		createDownloadTask(task.taskId, task.url, task.fileName,
-			task.savePath, task.totalSize, task.supportsRange);
-		auto* taskWidget = m_activeDownloads.value(task.taskId);
-		if (!taskWidget) continue;
-
-		taskWidget->setProgressState(task.downloadedBytes);
-
-		if (task.state == static_cast<int>(TaskRepository::TaskState::Downloading)) {
-			taskWidget->setResumeState();
-		}
-		else if (task.state == static_cast<int>(TaskRepository::TaskState::Paused)) {
-			taskWidget->setPauseState();
-		}
-		else if (task.state == static_cast<int>(TaskRepository::TaskState::Failed)) {
-			taskWidget->setFailedState();
-		}
-		else if (task.state == static_cast<int>(TaskRepository::TaskState::Completed)) {
-			taskWidget->setSuccessState();
-			m_taskResults.insert(task.taskId, true);
-		}
-
-		httpClient->restoreDownloadTask(task.taskId);
+void QHive::setButtonState(const QString& taskId, const QString& action) {
+	auto* taskWidget = m_activeDownloads.value(taskId);
+	if (!taskWidget) {
+		qWarning() << "[QHive] 收到任务 " << action << " 操作更新按钮状态请求，但不存在对应的任务项，ID：" << taskId;
+		return;
+	}
+	if (action == "pause") {
+		taskWidget->setPauseState();
+	}
+	else if (action == "resume") {
+		taskWidget->setDownloadingState();
+	}
+	else if (action == "cancel") {
+		taskWidget->setFailedState();
+	}
+	else if (action == "retry") {
+		m_taskResults[taskId] = false;	// 重置任务结果为未成功
+		taskWidget->resetForRetry();
+	}
+	else if (action == "success") {
+		m_taskResults[taskId] = true;
+		taskWidget->setSuccessState();
 	}
 }
 
@@ -124,30 +123,33 @@ void QHive::openDownloadDialog()
 	connect(downloadDialog, &DownloadDialog::startDownload, this,
 		[this](const QString& taskId, const QUrl& url,
 			const QString& initialFilename, const QString& saveDir) {
-				httpClient->headRequest(taskId, url, initialFilename, saveDir);
+				httpClient->downloadRequest(taskId, url, initialFilename, saveDir);
 		});
 	downloadDialog->show();
 }
 
-void QHive::createDownloadTask(const QString& taskId, const QUrl& taskUrl,
-	const QString& fileName, const QString& fullSavePath,
-	qint64 totalSize, bool supportsRange)
+void QHive::createDownloadTask(const QString& taskId, const QUrl& taskUrl, const QString& fileName,
+	const QString& fullSavePath, qint64 totalSize, bool supportsRange)
 {
 	if (m_activeDownloads.contains(taskId)) {
 		qWarning() << "[QHive] 任务 ID 已存在，拒绝重复创建 UI:" << taskId;
 		return;
 	}
 	auto* taskWidget = new DownloadTaskItemWidget(taskId, taskUrl, fileName,
-		fullSavePath, totalSize,
-		supportsRange, this);
+		fullSavePath, totalSize, supportsRange, this);
 	m_downloadListLayout->addWidget(taskWidget);
 	m_activeDownloads.insert(taskId, taskWidget);
 	m_taskResults.insert(taskId, false);
 
-	connect(taskWidget, &DownloadTaskItemWidget::requestPause, this, &QHive::onTaskPause);
-	connect(taskWidget, &DownloadTaskItemWidget::requestResume, this, &QHive::onTaskResume);
-	connect(taskWidget, &DownloadTaskItemWidget::requestCancel, this, &QHive::onTaskCancell);
-	connect(taskWidget, &DownloadTaskItemWidget::requestRetry, this, &QHive::onTaskRetry);
+	connect(taskWidget, &DownloadTaskItemWidget::clickRequest, this,
+		[this](const QString& taskId, const QString& action) {
+			auto* taskWidget = m_activeDownloads.value(taskId);
+			if (!taskWidget) {
+				qWarning() << "[QHive] 收到任务 " << action << " 操作请求，但不存在对应的任务项，ID：" << taskId;
+				return;
+			}
+			httpClient->handleClickRequest(taskId, action);
+		});
 	connect(taskWidget, &DownloadTaskItemWidget::checkedStateChanged, this, &QHive::onCheckedStateChanged);
 }
 
@@ -171,7 +173,7 @@ void QHive::pauseAllTasks()
 		return;
 	}
 	for (const QString& taskId : toPause) {
-		httpClient->pauseDownload(taskId);
+		httpClient->handleClickRequest(taskId, "pause");
 	}
 }
 
@@ -195,7 +197,7 @@ void QHive::resumeAllTasks()
 		return;
 	}
 	for (const QString& taskId : toResume) {
-		httpClient->resumeDownload(taskId);
+		httpClient->handleClickRequest(taskId, "resume");
 	}
 }
 
@@ -213,7 +215,7 @@ void QHive::removeTaskListItem()
 			}
 		}
 	}
-
+	// 如果有正在下载的任务，弹出确认对话框
 	if (!downloadingTasks.isEmpty()) {
 		int count = downloadingTasks.size();
 		QMessageBox::StandardButton reply = QMessageBox::question(
@@ -241,20 +243,6 @@ void QHive::removeTaskListItem()
 	updateSelectAllAction();
 }
 
-void QHive::handleTaskPause(const QString& taskId)
-{
-	auto* taskWidget = m_activeDownloads.value(taskId);
-	if (taskWidget) taskWidget->setPauseState();
-	else qWarning() << "[QHive] 报告了下载暂停，但不存在对应的任务项，ID：" << taskId;
-}
-
-void QHive::handleTaskResume(const QString& taskId)
-{
-	auto* taskWidget = m_activeDownloads.value(taskId);
-	if (taskWidget) taskWidget->setResumeState();
-	else qWarning() << "[QHive] 报告了下载恢复，但不存在对应的任务项，ID：" << taskId;
-}
-
 void QHive::handleFailure(const QString& taskId, const QString& savedPath, const QString& errorString)
 {
 	auto* taskWidget = m_activeDownloads.value(taskId);
@@ -280,36 +268,6 @@ void QHive::handleSuccess(const QString& taskId, const QString& savedPath)
 	else {
 		qWarning() << "[QHive] 报告了下载成功，但不存在对应的任务项，ID：" << taskId;
 	}
-}
-
-void QHive::onTaskPause(const QString& taskId)
-{
-	if (m_activeDownloads.contains(taskId)) httpClient->pauseDownload(taskId);
-	else qWarning() << "暂停下载失败，找不到任务项，ID：" << taskId;
-}
-
-void QHive::onTaskResume(const QString& taskId)
-{
-	if (m_activeDownloads.contains(taskId)) httpClient->resumeDownload(taskId);
-	else qWarning() << "恢复下载失败，找不到任务项，ID：" << taskId;
-}
-
-void QHive::onTaskCancell(const QString& taskId)
-{
-	if (m_activeDownloads.contains(taskId)) httpClient->cancelDownload(taskId);
-	else qWarning() << "取消失败，找不到任务项，ID：" << taskId;
-}
-
-void QHive::onTaskRetry(const QString& taskId)
-{
-	auto* taskWidget = m_activeDownloads.value(taskId);
-	if (!taskWidget) {
-		qWarning() << "重试失败，找不到任务项，ID：" << taskId;
-		return;
-	}
-	m_taskResults[taskId] = false;
-	taskWidget->resetForRetry();
-	httpClient->retryDownload(taskId);
 }
 
 void QHive::onSelectAllTriggered()

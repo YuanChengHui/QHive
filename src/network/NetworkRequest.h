@@ -11,7 +11,7 @@ public:
 	~NetworkRequest() override = default;
 
 	virtual void start(QNetworkAccessManager* nam) = 0;	// 开始请求
-	virtual void abort() = 0;	// 取消请求
+	//virtual void abort() = 0;	// 取消请求
 
 signals:
 	void released();	// 通知 DownloadTask 释放信号量

@@ -23,6 +23,9 @@ private slots:
 	void on_cancelDownload_clicked();
 	void on_changeSavePathButton_clicked();
 
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
 	void getFileNameFromUrl();	// 从 URL 中获取文件名
 	void populateUrlFromClipboard();	// 从剪贴板中获取 URL

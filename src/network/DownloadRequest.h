@@ -16,20 +16,21 @@ public:
 	~DownloadRequest() override;
 
 	void start(QNetworkAccessManager* nam) override;
-	void abort() override;
 
 	int chunkId() const { return m_chunkId; }
 	QString taskId() const { return m_taskId; }
 
 signals:
-	void dataReceived(int chunkId, const QByteArray& data);	// 分片数据接收信号
-	void progress(int chunkId, qint64 received);	// 分片下载进度信号
+	void dataProgressUpdate(int chunkId, const QByteArray& data, qint64 received);
 	void finished(int chunkId, bool success, const QString& error);	// 分片下载完成信号
+
+public slots:
+	void doAbort();
 
 private slots:
 	void onReadyRead();
 	void onFinished();
-	void onErrorOccurred(QNetworkReply::NetworkError code);
+	//void onErrorOccurred(QNetworkReply::NetworkError code);
 
 private:
 	QUrl m_url;
@@ -41,7 +42,7 @@ private:
 
 	QNetworkAccessManager* m_nam = nullptr;
 	QNetworkReply* m_reply = nullptr;
-	qint64 m_receivedBytes = 0;
-	bool m_aborted = false;
+	qint64 m_receivedBytes = 0;	// 已接收字节数
+	bool m_aborted = false;	// 请求是否被取消/暂停
 	bool m_released = false;
 };

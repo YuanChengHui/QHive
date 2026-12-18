@@ -13,30 +13,23 @@ class HttpClient : public QObject
 
 public:
 	static HttpClient* instance();
-
-	void restoreDownloadTask(const QString& taskId);
-	void pauseDownload(const QString& taskId);
-	void resumeDownload(const QString& taskId);
-	void cancelDownload(const QString& taskId);
-	void retryDownload(const QString& taskId);
-	void cleanTaskResources(const QString& taskId);
-	void headRequest(const QString& taskId, const QUrl& url,
+	void downloadRequest(const QString& taskId, const QUrl& url,
 		const QString& initialFileName, const QString& saveDir);
+	void loadUnfinishedTasks();
+	void handleClickRequest(const QString& taskId, const QString& action);
+	void cleanTaskResources(const QString& taskId);
 
 signals:
 	void headRequestError(const QUrl& url, const QString& errorString);
-	void headRequestSuccess(const QString& taskId,
-		const QUrl& url,
+	void headRequestSuccess(const QString& taskId, const QUrl& url,
 		const QString& fileName,
 		const QString& fullSavePath,
 		qint64 totalSize,
 		bool supportsRange);
-
+	void updateButtonState(const QString& taskId, const QString& action);
+	void updateDownloadProgress(const QString& taskId, qint64 received);
 	void downloadFailed(const QString& taskId, const QString& savePath, const QString& errorString);
 	void downloadSucceeded(const QString& taskId, const QString& savePath);
-	void updateDownloadProgress(const QString& taskId, qint64 received);
-	void downloadPaused(const QString& taskId);
-	void downloadResumed(const QString& taskId);
 
 private slots:
 	void handleResult(const QString& taskId, bool errorOccurred,
@@ -48,24 +41,9 @@ private:
 	HttpClient(const HttpClient&) = delete;
 	HttpClient& operator=(const HttpClient&) = delete;
 
-	void launchDownload(const QString& taskId, const QUrl& url,
-		bool supportsRange, qint64 totalSize,
-		const QString& fullSavePath);
-
-	DownloadTask* createDownloadTask(const QString& taskId,
-		const QString& fullSavePath,
-		const QUrl& url,
-		qint64 totalSize,
-		bool supportsRange,
-		int chunkCount);
+	DownloadTask* createDownloadTask(const QString& taskId, const QUrl& url,
+		const QString& initialFileName, const QString& saveDir);
 
 	DownloadTask* findTask(const QString& taskId);
-
-	static QString parseFileName(const QByteArray& contentDisposition,
-		const QByteArray& contentType,
-		const QString& initialFileName);
-	static QString generateUniqueFileName(const QString& saveDir, const QString& fileName);
-	static bool checkDiskSpace(const QString& saveDir, qint64 requiredBytes, QString& errorString);
-
-	QHash<QString, DownloadTask*> m_activeTasks;
+	QHash<QString, DownloadTask*> m_activeTasks;	// 任务 ID 与对应的下载任务对象的映射
 };

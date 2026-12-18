@@ -8,7 +8,9 @@
 #include <QMessageBox>	
 #include <QFileDialog>	
 #include <QApplication>
-#include <QStandardPaths>	
+#include <QStandardPaths>
+#include <QKeyEvent>
+#include <QKeySequence>
 
 DownloadDialog::DownloadDialog(QWidget* parent)
 	: QDialog(parent), clipboard(QApplication::clipboard())
@@ -17,6 +19,7 @@ DownloadDialog::DownloadDialog(QWidget* parent)
 	setWindowIcon(QIcon(":/icons/download.png"));
 	ui.changeSavePathButton->setIcon(QIcon(":/icons/openfolder.png"));
 	ui.urlLineEdit->setFocus();
+	ui.urlLineEdit->installEventFilter(this);
 
 	QString downloadDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 	if (downloadDir.isEmpty()) {
@@ -120,10 +123,27 @@ void DownloadDialog::populateUrlFromClipboard()
 	if (clipboardText.isEmpty()) {
 		return;
 	}
-	else {
-		QUrl url(clipboardText);
-		if (url.isValid() && (url.scheme() == "http" || url.scheme() == "https") && !url.host().isEmpty()) {
-			ui.urlLineEdit->setText(clipboardText);
+
+	QUrl url(clipboardText);
+	if (url.isValid() && (url.scheme() == "http" || url.scheme() == "https") && !url.host().isEmpty()) {
+		if (ui.urlLineEdit->text().trimmed() == clipboardText) {
+			return;
+		}
+		ui.urlLineEdit->setText(clipboardText);
+	}
+}
+
+bool DownloadDialog::eventFilter(QObject* watched, QEvent* event)
+{
+	if (watched == ui.urlLineEdit && event->type() == QEvent::KeyPress) {
+		auto* keyEvent = static_cast<QKeyEvent*>(event);
+		if (keyEvent->matches(QKeySequence::Paste)) {
+			QString clip = clipboard->text().trimmed();
+			if (!clip.isEmpty() && ui.urlLineEdit->text().trimmed() == clip) {
+				// 文本已经是同一 URL，忽略这次重复粘贴
+				return true;
+			}
 		}
 	}
+	return QDialog::eventFilter(watched, event);
 }

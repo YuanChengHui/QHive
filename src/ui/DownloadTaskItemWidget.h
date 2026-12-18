@@ -23,12 +23,15 @@ public:
 
 	bool isChecked() const;
 	bool isPaused() const;
+
 	void setPauseState();
-	void setResumeState();
+	void setDownloadingState();
 	void setFailedState();
 	void setSuccessState();
 	void resetForRetry();
+
 	void updateProgress(qint64 received);
+
 	bool isDownloading() const { return !m_isDownloadEnded; }
 	void setCheckState(bool newState);
 	void setProgressState(qint64 received);
@@ -47,10 +50,7 @@ private:
 	void showOpenFolderButton(bool show);
 
 signals:
-	void requestPause(const QString& taskId);
-	void requestResume(const QString& taskId);
-	void requestCancel(const QString& taskId);
-	void requestRetry(const QString& taskId);
+	void clickRequest(const QString& taskId, const QString& action);
 	void checkedStateChanged(bool checked);
 
 private slots:
@@ -67,12 +67,12 @@ private:
 	QString m_fileName;
 	QString m_savedPath;
 	qint64 m_totalSize = 0;
-	qint64 m_lastReceived = 0;	
+	qint64 m_lastReceived = 0;
 	bool m_supportsRange;
 	bool m_isPaused;
 	bool m_isDownloadEnded;
 	QElapsedTimer m_lastTime;
 
-	double m_smoothSpeed = 0.0;	
+	double m_smoothSpeed = 0.0;
 	bool m_smoothSpeedInitialized = false; // 用于平滑速度显示的标志
 };

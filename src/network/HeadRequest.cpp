@@ -22,7 +22,7 @@ void HeadRequest::start(QNetworkAccessManager* nam)
 {
 	// 如果在提交之前就被取消，直接结束
 	if (m_aborted) {
-		emit failed(tr("已取消"));
+		emit failed(tr("下载已取消"));
 		if (!m_released) { m_released = true; emit released(); }
 		return;
 	}
@@ -52,7 +52,7 @@ void HeadRequest::start(QNetworkAccessManager* nam)
 	connect(m_reply, &QNetworkReply::finished, this, &HeadRequest::onFinished);
 }
 
-void HeadRequest::abort()
+void HeadRequest::doAbort()
 {
 	m_aborted = true;
 	if (m_reply) {

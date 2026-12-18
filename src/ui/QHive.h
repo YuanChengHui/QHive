@@ -33,15 +33,11 @@ private slots:
 	void createDownloadTask(const QString& taskId, const QUrl& taskUrl,
 		const QString& fileName, const QString& fullSavePath,
 		qint64 totalSize, bool supportsRange);
-	void loadUnfinishedTasks();
-	void handleTaskPause(const QString& taskId);
-	void handleTaskResume(const QString& taskId);
+
+	void setButtonState(const QString& taskId, const QString& action);
 	void handleFailure(const QString& taskId, const QString& savedPath, const QString& errorString);
 	void handleSuccess(const QString& taskId, const QString& savedPath);
-	void onTaskPause(const QString& taskId);
-	void onTaskResume(const QString& taskId);
-	void onTaskCancell(const QString& taskId);
-	void onTaskRetry(const QString& taskId);
+
 	void onSelectAllTriggered();
 	void onCheckedStateChanged(bool checked);
 
@@ -57,7 +53,8 @@ private:
 	QPointer<DownloadDialog> downloadDialog;
 	QScrollArea* m_downloadListArea;
 	QVBoxLayout* m_downloadListLayout;
-	int m_selectedCount = 0;
-	QHash<QString, DownloadTaskItemWidget*> m_activeDownloads;
-	QHash<QString, bool> m_taskResults;
+
+	int m_selectedCount = 0;	// 当前选中的任务数量
+	QHash<QString, DownloadTaskItemWidget*> m_activeDownloads;	// 任务 ID 与对应的下载任务控件的映射
+	QHash<QString, bool> m_taskResults;	// 记录每个任务的下载结果，true 表示成功，false 表示失败
 };

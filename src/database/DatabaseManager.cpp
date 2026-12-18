@@ -45,18 +45,19 @@ bool DatabaseManager::init(const QString& dbPath)
 	QSqlQuery query(m_db);
 	if (!query.exec(R"(
     CREATE TABLE IF NOT EXISTS tasks (
-        task_id TEXT PRIMARY KEY,
-        url TEXT NOT NULL,
-        file_name TEXT,
-        save_path TEXT,
-        total_size INTEGER,
-        downloaded_bytes INTEGER,
-        state INTEGER,
-        chunk_count INTEGER,
-        supports_range INTEGER DEFAULT 1, 
-        chunks TEXT,
-        created_time INTEGER,
-        updated_time INTEGER
+		task_id          TEXT PRIMARY KEY,  
+	    state            INTEGER DEFAULT 0,
+        url              TEXT NOT NULL,
+        file_name        TEXT,
+        save_path        TEXT,
+        temp_file_dir    TEXT,
+        total_size       INTEGER DEFAULT -1,
+        downloaded_bytes INTEGER DEFAULT 0,
+        supports_range   INTEGER DEFAULT 1,
+        chunk_count      INTEGER DEFAULT 1,
+        chunks           TEXT,
+        created_time     INTEGER,
+        updated_time     INTEGER
     )
 )")) {
 		qCritical() << "创建表失败：" << query.lastError().text();
